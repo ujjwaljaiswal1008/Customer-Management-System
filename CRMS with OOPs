@@ -1,1 +1,229 @@
+import pymysql
+from tkinter import *
+from tkinter import messagebox, ttk
+
+# ===================== THEME =====================
+BG_COLOR = "#F5F7FA"
+CARD_COLOR = "#FFFFFF"
+PRIMARY = "#4F46E5"
+SUCCESS = "#22C55E"
+DANGER = "#EF4444"
+INFO = "#0EA5E9"
+TEXT_COLOR = "#111827"
+
+FONT_MAIN = ("Segoe UI", 11)
+FONT_TITLE = ("Segoe UI", 18, "bold")
+
+# ===================== DATABASE =====================
+con = pymysql.connect(
+    host="localhost",
+    user="root",
+    password="root123",
+    database="db1"
+)
+cur = con.cursor()
+
+cur.execute("""
+CREATE TABLE IF NOT EXISTS customers (
+    id VARCHAR(20) PRIMARY KEY,
+    name VARCHAR(50),
+    age INT,
+    mob VARCHAR(15)
+)
+""")
+con.commit()
+
+# ===================== DATABASE CLASS =====================
+class CustomerDB:
+
+    @staticmethod
+    def add(cus_id, name, age, mob):
+        try:
+            cur.execute(
+                "INSERT INTO customers VALUES (%s,%s,%s,%s)",
+                (cus_id, name, age, mob)
+            )
+            con.commit()
+            return True
+        except pymysql.IntegrityError:
+            return False
+
+    @staticmethod
+    def search(cus_id):
+        cur.execute("SELECT * FROM customers WHERE id=%s", (cus_id,))
+        return cur.fetchone()
+
+    @staticmethod
+    def update(cus_id, name, age, mob):
+        cur.execute(
+            "UPDATE customers SET name=%s, age=%s, mob=%s WHERE id=%s",
+            (name, age, mob, cus_id)
+        )
+        con.commit()
+
+    @staticmethod
+    def delete(cus_id):
+        cur.execute("DELETE FROM customers WHERE id=%s", (cus_id,))
+        con.commit()
+
+    @staticmethod
+    def fetch_all():
+        cur.execute("SELECT * FROM customers")
+        return cur.fetchall()
+
+# ===================== UI FUNCTIONS =====================
+def clear_fields():
+    var_id.set("")
+    var_name.set("")
+    var_age.set("")
+    var_mob.set("")
+
+def add_customer():
+    if CustomerDB.add(var_id.get(), var_name.get(), var_age.get(), var_mob.get()):
+        messagebox.showinfo("Success", "Customer Added Successfully")
+        clear_fields()
+        load_table()
+    else:
+        messagebox.showerror("Error", "Customer ID Already Exists")
+
+def search_customer():
+    data = CustomerDB.search(var_id.get())
+    if data:
+        var_id.set(data[0])
+        var_name.set(data[1])
+        var_age.set(data[2])
+        var_mob.set(data[3])
+    else:
+        messagebox.showerror("Not Found", "Customer Not Found")
+
+def update_customer():
+    CustomerDB.update(var_id.get(), var_name.get(), var_age.get(), var_mob.get())
+    messagebox.showinfo("Updated", "Customer Updated Successfully")
+    clear_fields()
+    load_table()
+
+def delete_customer():
+    CustomerDB.delete(var_id.get())
+    messagebox.showinfo("Deleted", "Customer Deleted Successfully")
+    clear_fields()
+    load_table()
+
+def load_table():
+    for row in tree.get_children():
+        tree.delete(row)
+    for row in CustomerDB.fetch_all():
+        tree.insert("", END, values=row)
+
+# ===================== MAIN WINDOW =====================
+root = Tk()
+root.title("Customer Management System")
+root.geometry("850x520")
+root.configure(bg=BG_COLOR)
+
+Label(
+    root,
+    text="Customer Management System",
+    bg=BG_COLOR,
+    fg=PRIMARY,
+    font=FONT_TITLE
+).pack(pady=10)
+
+# ===================== FORM CARD =====================
+frame_form = Frame(root, bg=CARD_COLOR, padx=25, pady=20)
+frame_form.pack(pady=10)
+
+def label(text, row):
+    Label(
+        frame_form,
+        text=text,
+        bg=CARD_COLOR,
+        fg=TEXT_COLOR,
+        font=FONT_MAIN
+    ).grid(row=row, column=0, sticky="w", pady=5)
+
+def entry(var, row):
+    Entry(
+        frame_form,
+        textvariable=var,
+        font=FONT_MAIN,
+        width=25,
+        relief="solid",
+        bd=1
+    ).grid(row=row, column=1, padx=10, pady=5)
+
+var_id = StringVar()
+var_name = StringVar()
+var_age = StringVar()
+var_mob = StringVar()
+
+label("Customer ID", 0)
+entry(var_id, 0)
+
+label("Customer Name", 1)
+entry(var_name, 1)
+
+label("Age", 2)
+entry(var_age, 2)
+
+label("Mobile", 3)
+entry(var_mob, 3)
+
+# ===================== BUTTONS =====================
+def styled_btn(text, color, cmd, col):
+    Button(
+        frame_form,
+        text=text,
+        bg=color,
+        fg="white",
+        font=FONT_MAIN,
+        relief="flat",
+        width=12,
+        cursor="hand2",
+        command=cmd
+    ).grid(row=4, column=col, padx=5, pady=15)
+
+styled_btn("Add", PRIMARY, add_customer, 0)
+styled_btn("Search", INFO, search_customer, 1)
+styled_btn("Update", SUCCESS, update_customer, 2)
+styled_btn("Delete", DANGER, delete_customer, 3)
+
+# ===================== TABLE CARD =====================
+frame_table = Frame(root, bg=CARD_COLOR, padx=15, pady=15)
+frame_table.pack(fill="both", expand=True, padx=20, pady=10)
+
+style = ttk.Style()
+style.theme_use("default")
+
+style.configure(
+    "Treeview",
+    font=("Segoe UI", 10),
+    rowheight=28,
+    background="white",
+    fieldbackground="white"
+)
+
+style.configure(
+    "Treeview.Heading",
+    font=("Segoe UI", 11, "bold"),
+    background=PRIMARY,
+    foreground="white"
+)
+
+style.map("Treeview", background=[("selected", "#CBD5E1")])
+
+tree = ttk.Treeview(
+    frame_table,
+    columns=("ID", "Name", "Age", "Mobile"),
+    show="headings"
+)
+
+tree.heading("ID", text="Customer ID")
+tree.heading("Name", text="Name")
+tree.heading("Age", text="Age")
+tree.heading("Mobile", text="Mobile")
+
+tree.pack(fill="both", expand=True)
+
+load_table()
+root.mainloop()
 
